@@ -1,4 +1,5 @@
-﻿from fastapi import FastAPI, Request
+﻿from app.api.ml import router as ml_router
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from app.config import settings
@@ -67,4 +68,5 @@ async def health_check():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+
 
