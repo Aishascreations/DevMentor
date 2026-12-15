@@ -13,6 +13,12 @@ interface DebugHistoryItem {
   created_at: string;
 }
 
+interface MLClassification {
+  topic: string;
+  difficulty: string;
+  confidence: number;
+}
+
 export default function DebuggerPage() {
   const [code, setCode] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -20,13 +26,14 @@ export default function DebuggerPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [history, setHistory] = useState<DebugHistoryItem[]>([]);
+  const [mlTag, setMlTag] = useState<MLClassification | null>(null);
 
   const fetchHistory = async () => {
     try {
       const token = getToken();
       const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const res = await fetch(`${API_BASE}/api/debug/history`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await fetch(${API_BASE}/api/debug/history, {
+        headers: { Authorization: Bearer  },
       });
       if (res.ok) {
         const data = await res.json();
@@ -47,15 +54,29 @@ export default function DebuggerPage() {
 
     setIsLoading(true);
     setResult(null);
+    setMlTag(null);
+
+    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+    // Run DevMentor Custom ML Classifier in parallel
+    fetch(${API_BASE}/api/ml/classify, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: ${language}   }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setMlTag(data);
+      })
+      .catch(() => {});
 
     try {
       const token = getToken();
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const res = await fetch(`${API_BASE}/api/debug/analyze`, {
+      const res = await fetch(${API_BASE}/api/debug/analyze, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          Authorization: Bearer ,
         },
         body: JSON.stringify({
           code,
@@ -78,7 +99,18 @@ export default function DebuggerPage() {
 
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
-      <h1 className="text-2xl font-bold text-white">🐛 AI Debugging Assistant</h1>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-2xl font-bold text-white">🐛 AI Debugging Assistant</h1>
+        {mlTag && (
+          <div className="flex items-center gap-2 bg-emerald-950/70 border border-emerald-500/40 px-3 py-1.5 rounded-xl text-xs">
+            <span className="text-emerald-400 font-semibold">Custom ML Classifier:</span>
+            <span className="text-white font-medium">{mlTag.topic}</span>
+            <span className="text-slate-400">•</span>
+            <span className="text-amber-300 font-medium">{mlTag.difficulty}</span>
+            <span className="text-slate-400">({mlTag.confidence}%)</span>
+          </div>
+        )}
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Debug Form */}

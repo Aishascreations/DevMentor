@@ -15,19 +15,26 @@ interface ChatSessionItem {
   messages: Message[];
 }
 
+interface MLClassification {
+  topic: string;
+  difficulty: string;
+  confidence: number;
+}
+
 export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [sessions, setSessions] = useState<ChatSessionItem[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
+  const [mlTag, setMlTag] = useState<MLClassification | null>(null);
 
   const fetchSessions = async () => {
     try {
       const token = getToken();
       const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const res = await fetch(`${API_BASE}/api/chat/sessions`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const res = await fetch(${API_BASE}/api/chat/sessions, {
+        headers: { Authorization: Bearer  },
       });
       if (res.ok) {
         const data = await res.json();
@@ -45,11 +52,13 @@ export default function ChatPage() {
   const handleSelectSession = (session: ChatSessionItem) => {
     setActiveSessionId(session.id);
     setMessages(session.messages || []);
+    setMlTag(null);
   };
 
   const handleNewChat = () => {
     setActiveSessionId(null);
     setMessages([]);
+    setMlTag(null);
   };
 
   const handleDeleteSession = async (sessionId: string, e: React.MouseEvent) => {
@@ -57,9 +66,9 @@ export default function ChatPage() {
     try {
       const token = getToken();
       const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const res = await fetch(`${API_BASE}/api/chat/sessions/${sessionId}`, {
+      const res = await fetch(${API_BASE}/api/chat/sessions/, {
         method: "DELETE",
-        headers: { Authorization: `Bearer ${token}` },
+        headers: { Authorization: Bearer  },
       });
       if (res.ok) {
         setSessions((prev) => prev.filter((s) => s.id !== sessionId));
@@ -80,17 +89,29 @@ export default function ChatPage() {
     setInput("");
     setMessages((prev) => [...prev, { role: "user", content: userMessage }]);
     setIsLoading(true);
-
     setMessages((prev) => [...prev, { role: "assistant", content: "" }]);
+
+    const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+    // Run DevMentor Custom ML Classifier in parallel
+    fetch(${API_BASE}/api/ml/classify, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: userMessage }),
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setMlTag(data);
+      })
+      .catch(() => {});
 
     try {
       const token = getToken();
-      const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const response = await fetch(`${API_BASE}/api/chat/send`, {
+      const response = await fetch(${API_BASE}/api/chat/send, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
+          Authorization: Bearer ,
         },
         body: JSON.stringify({
           message: userMessage,
@@ -170,11 +191,7 @@ export default function ChatPage() {
               <div
                 key={s.id}
                 onClick={() => handleSelectSession(s)}
-                className={`flex justify-between items-center p-3 rounded-xl text-xs cursor-pointer border transition-all ${
-                  activeSessionId === s.id
-                    ? "bg-slate-800 border-indigo-500 text-white font-medium"
-                    : "bg-slate-950/50 border-slate-800 text-slate-400 hover:text-slate-200"
-                }`}
+                className={lex justify-between items-center p-3 rounded-xl text-xs cursor-pointer border transition-all }
               >
                 <span className="truncate flex-1 mr-2">{s.title || "Chat Session"}</span>
                 <button
@@ -191,7 +208,18 @@ export default function ChatPage() {
 
       {/* Main Chat Interface */}
       <div className="flex-1 flex flex-col">
-        <h1 className="text-2xl font-bold text-white mb-4">AI Chat Assistant</h1>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h1 className="text-2xl font-bold text-white">AI Chat Assistant</h1>
+          {mlTag && (
+            <div className="flex items-center gap-2 bg-emerald-950/70 border border-emerald-500/40 px-3 py-1.5 rounded-xl text-xs">
+              <span className="text-emerald-400 font-semibold">Custom ML Classifier:</span>
+              <span className="text-white font-medium">{mlTag.topic}</span>
+              <span className="text-slate-400">•</span>
+              <span className="text-amber-300 font-medium">{mlTag.difficulty}</span>
+              <span className="text-slate-400">({mlTag.confidence}%)</span>
+            </div>
+          )}
+        </div>
 
         <div className="flex-1 overflow-y-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 mb-4">
           {messages.length === 0 ? (
@@ -202,11 +230,7 @@ export default function ChatPage() {
             messages.map((m, idx) => (
               <div
                 key={idx}
-                className={`p-4 rounded-xl text-sm ${
-                  m.role === "user"
-                    ? "bg-indigo-600/30 border border-indigo-500/50 text-indigo-100 ml-12"
-                    : "bg-slate-800 border border-slate-700 text-slate-200 mr-12"
-                }`}
+                className={p-4 rounded-xl text-sm }
               >
                 <p className="font-semibold text-xs text-slate-400 mb-1">
                   {m.role === "user" ? "USER" : "ASSISTANT"}
