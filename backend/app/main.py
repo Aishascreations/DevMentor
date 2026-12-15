@@ -27,11 +27,17 @@ app.add_middleware(
 
 # Register API Routers directly
 app.include_router(auth_router)
+app.include_router(ml_router)
 app.include_router(chat_router)
+app.include_router(ml_router)
 app.include_router(documents_router)
+app.include_router(ml_router)
 app.include_router(debug_router)
+app.include_router(ml_router)
 app.include_router(quiz_router)
+app.include_router(ml_router)
 app.include_router(analytics_router)
+app.include_router(ml_router)
 
 
 @app.exception_handler(Exception)
@@ -61,3 +67,4 @@ async def health_check():
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+
