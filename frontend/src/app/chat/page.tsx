@@ -21,6 +21,94 @@ interface MLClassification {
   confidence: number;
 }
 
+function renderInlineFormatting(text: string) {
+  const tokens = text.split(/(\*\*[^*]+\*\*|`[^`]+`)/g);
+  return tokens.map((token, idx) => {
+    if (token.startsWith("**") && token.endsWith("**")) {
+      return (
+        <strong key={idx} className="font-semibold text-white">
+          {token.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (token.startsWith("`") && token.endsWith("`")) {
+      return (
+        <code
+          key={idx}
+          className="bg-slate-950/90 text-emerald-300 font-mono text-xs px-1.5 py-0.5 rounded border border-slate-700/70"
+        >
+          {token.slice(1, -1)}
+        </code>
+      );
+    }
+    return <React.Fragment key="{idx}">{token}</React.Fragment>;
+  });
+}
+
+function FormattedMessage({ content }: { content: string }) {
+  const segments = content.split(/(```[\s\S]*?```)/g);
+
+  return (
+    <div className="space-y-2.5 leading-relaxed">
+      {segments.map((segment, segIdx) => {
+        if (segment.startsWith("```") && segment.endsWith("```")) {
+          const inner = segment.slice(3, -3).replace(/^[a-zA-Z0-9_-]+\n/, "");
+          return (
+            <pre
+              key={segIdx}
+              className="bg-slate-950 p-3.5 rounded-xl border border-slate-700/80 text-xs text-emerald-300 font-mono overflow-x-auto my-2"
+            >
+              {inner.trim()}
+            </pre>
+          );
+        }
+
+        const lines = segment.split("\n");
+        return (
+          <div key={segIdx} className="space-y-1.5">
+            {lines.map((line, lineIdx) => {
+              const trimmed = line.trim();
+              if (!trimmed) return <div key={lineIdx} className="h-1" />;
+
+              if (trimmed.startsWith("### ")) {
+                return (
+                  <h4 key={lineIdx} className="text-sm font-bold text-indigo-300 pt-2">
+                    {renderInlineFormatting(trimmed.replace(/^###\s+/, ""))}
+                  </h4>
+                );
+              }
+              if (trimmed.startsWith("## ")) {
+                return (
+                  <h3 key={lineIdx} className="text-base font-bold text-white pt-2">
+                    {renderInlineFormatting(trimmed.replace(/^##\s+/, ""))}
+                  </h3>
+                );
+              }
+              if (trimmed.startsWith("# ")) {
+                return (
+                  <h2 key={lineIdx} className="text-lg font-bold text-white pt-2">
+                    {renderInlineFormatting(trimmed.replace(/^#\s+/, ""))}
+                  </h2>
+                );
+              }
+              if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+                return (
+                  <div key={lineIdx} className="flex items-start gap-2 pl-2">
+                    <span className="text-indigo-400 mt-0.5">•</span>
+                    <span>{renderInlineFormatting(trimmed.slice(2))}</span>
+                  </div>
+                );
+              }
+
+              return <p key={lineIdx}>{renderInlineFormatting(line)}</p>;
+            })}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export default function ChatPage() {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -235,10 +323,18 @@ export default function ChatPage() {
                     : "bg-slate-800 border border-slate-700 text-slate-200 mr-12"
                 }`}
               >
-                <p className="font-semibold text-xs text-slate-400 mb-1">
+                <p className="font-semibold text-xs text-slate-400 mb-1.5">
                   {m.role === "user" ? "USER" : "ASSISTANT"}
                 </p>
-                <p className="whitespace-pre-wrap">{m.content || (isLoading && idx === messages.length - 1 ? "Thinking..." : "")}</p>
+                {m.role === "assistant" ? (
+                  m.content ? (
+                    <FormattedMessage content={m.content} />
+                  ) : (
+                    <p className="text-slate-400 italic">{isLoading && idx === messages.length - 1 ? "Thinking..." : ""}</p>
+                  )
+                ) : (
+                  <p className="whitespace-pre-wrap">{m.content}</p>
+                )}
               </div>
             ))
           )}
