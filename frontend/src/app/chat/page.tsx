@@ -33,8 +33,8 @@ export default function ChatPage() {
     try {
       const token = getToken();
       const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const res = await fetch(${API_BASE}/api/chat/sessions, {
-        headers: { Authorization: Bearer  },
+      const res = await fetch(`${API_BASE}/api/chat/sessions`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -66,9 +66,9 @@ export default function ChatPage() {
     try {
       const token = getToken();
       const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const res = await fetch(${API_BASE}/api/chat/sessions/, {
+      const res = await fetch(`${API_BASE}/api/chat/sessions/${sessionId}`, {
         method: "DELETE",
-        headers: { Authorization: Bearer  },
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         setSessions((prev) => prev.filter((s) => s.id !== sessionId));
@@ -93,8 +93,7 @@ export default function ChatPage() {
 
     const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-    // Run DevMentor Custom ML Classifier in parallel
-    fetch(${API_BASE}/api/ml/classify, {
+    fetch(`${API_BASE}/api/ml/classify`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text: userMessage }),
@@ -107,11 +106,11 @@ export default function ChatPage() {
 
     try {
       const token = getToken();
-      const response = await fetch(${API_BASE}/api/chat/send, {
+      const response = await fetch(`${API_BASE}/api/chat/send`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: Bearer ,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           message: userMessage,
@@ -150,9 +149,7 @@ export default function ChatPage() {
                     return newMsgs;
                   });
                 }
-              } catch (e) {
-                // Ignore incomplete SSE chunk parse errors
-              }
+              } catch (e) {}
             }
           }
         }
@@ -175,7 +172,6 @@ export default function ChatPage() {
 
   return (
     <div className="max-w-6xl mx-auto p-6 flex gap-6 h-[calc(100vh-4rem)]">
-      {/* Sessions Sidebar */}
       <div className="w-64 bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
         <div className="space-y-4">
           <button
@@ -191,14 +187,18 @@ export default function ChatPage() {
               <div
                 key={s.id}
                 onClick={() => handleSelectSession(s)}
-                className={lex justify-between items-center p-3 rounded-xl text-xs cursor-pointer border transition-all }
+                className={`flex justify-between items-center p-3 rounded-xl text-xs cursor-pointer border transition-all ${
+                  activeSessionId === s.id
+                    ? "bg-slate-800 border-indigo-500 text-white font-medium"
+                    : "bg-slate-950/50 border-slate-800 text-slate-400 hover:text-slate-200"
+                }`}
               >
                 <span className="truncate flex-1 mr-2">{s.title || "Chat Session"}</span>
                 <button
                   onClick={(e) => handleDeleteSession(s.id, e)}
                   className="text-slate-500 hover:text-rose-400 text-xs px-1"
                 >
-                  ✕
+                  x
                 </button>
               </div>
             ))}
@@ -206,7 +206,6 @@ export default function ChatPage() {
         </div>
       </div>
 
-      {/* Main Chat Interface */}
       <div className="flex-1 flex flex-col">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
           <h1 className="text-2xl font-bold text-white">AI Chat Assistant</h1>
@@ -214,7 +213,7 @@ export default function ChatPage() {
             <div className="flex items-center gap-2 bg-emerald-950/70 border border-emerald-500/40 px-3 py-1.5 rounded-xl text-xs">
               <span className="text-emerald-400 font-semibold">Custom ML Classifier:</span>
               <span className="text-white font-medium">{mlTag.topic}</span>
-              <span className="text-slate-400">•</span>
+              <span className="text-slate-400">|</span>
               <span className="text-amber-300 font-medium">{mlTag.difficulty}</span>
               <span className="text-slate-400">({mlTag.confidence}%)</span>
             </div>
@@ -230,7 +229,11 @@ export default function ChatPage() {
             messages.map((m, idx) => (
               <div
                 key={idx}
-                className={p-4 rounded-xl text-sm }
+                className={`p-4 rounded-xl text-sm ${
+                  m.role === "user"
+                    ? "bg-indigo-600/30 border border-indigo-500/50 text-indigo-100 ml-12"
+                    : "bg-slate-800 border border-slate-700 text-slate-200 mr-12"
+                }`}
               >
                 <p className="font-semibold text-xs text-slate-400 mb-1">
                   {m.role === "user" ? "USER" : "ASSISTANT"}

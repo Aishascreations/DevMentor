@@ -32,8 +32,8 @@ export default function DebuggerPage() {
     try {
       const token = getToken();
       const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
-      const res = await fetch(${API_BASE}/api/debug/history, {
-        headers: { Authorization: Bearer  },
+      const res = await fetch(`${API_BASE}/api/debug/history`, {
+        headers: { Authorization: `Bearer ${token}` },
       });
       if (res.ok) {
         const data = await res.json();
@@ -58,11 +58,10 @@ export default function DebuggerPage() {
 
     const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-    // Run DevMentor Custom ML Classifier in parallel
-    fetch(${API_BASE}/api/ml/classify, {
+    fetch(`${API_BASE}/api/ml/classify`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ text: ${language}   }),
+      body: JSON.stringify({ text: `${language} ${code} ${errorMessage}` }),
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -72,11 +71,11 @@ export default function DebuggerPage() {
 
     try {
       const token = getToken();
-      const res = await fetch(${API_BASE}/api/debug/analyze, {
+      const res = await fetch(`${API_BASE}/api/debug/analyze`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          Authorization: Bearer ,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
           code,
@@ -100,12 +99,12 @@ export default function DebuggerPage() {
   return (
     <div className="max-w-6xl mx-auto p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-bold text-white">🐛 AI Debugging Assistant</h1>
+        <h1 className="text-2xl font-bold text-white">AI Debugging Assistant</h1>
         {mlTag && (
           <div className="flex items-center gap-2 bg-emerald-950/70 border border-emerald-500/40 px-3 py-1.5 rounded-xl text-xs">
             <span className="text-emerald-400 font-semibold">Custom ML Classifier:</span>
             <span className="text-white font-medium">{mlTag.topic}</span>
-            <span className="text-slate-400">•</span>
+            <span className="text-slate-400">|</span>
             <span className="text-amber-300 font-medium">{mlTag.difficulty}</span>
             <span className="text-slate-400">({mlTag.confidence}%)</span>
           </div>
@@ -113,7 +112,6 @@ export default function DebuggerPage() {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Debug Form */}
         <div className="lg:col-span-2 space-y-4">
           <form onSubmit={handleAnalyze} className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
             <div>
@@ -162,7 +160,6 @@ export default function DebuggerPage() {
             </button>
           </form>
 
-          {/* Result View */}
           {result && (
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
               <h2 className="text-base font-bold text-emerald-400">Analysis & Fix Summary</h2>
@@ -180,9 +177,8 @@ export default function DebuggerPage() {
           )}
         </div>
 
-        {/* Debug History Sidebar */}
         <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
-          <h2 className="text-base font-bold text-white border-b border-slate-800 pb-2">📜 Debug History</h2>
+          <h2 className="text-base font-bold text-white border-b border-slate-800 pb-2">Debug History</h2>
           {history.length === 0 ? (
             <p className="text-xs text-slate-500">No past debugged sessions found.</p>
           ) : (
