@@ -20,7 +20,7 @@ async def analyze_code_error(
     db: AsyncSession = Depends(get_db)
 ):
     try:
-        result = await DebugService.analyze_code_error(
+        result = await DebugService.analyze_bug(
             db=db,
             user_id=current_user.id,
             code=req.code,
@@ -49,3 +49,4 @@ async def get_debug_history(
     res = await db.execute(stmt)
     sessions = res.scalars().all()
     return sessions
+
