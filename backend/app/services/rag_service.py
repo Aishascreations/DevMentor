@@ -1,6 +1,7 @@
 ﻿import fitz
 import json
 import uuid
+import asyncio
 from typing import List, AsyncGenerator
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -13,16 +14,28 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from app.config import settings
 from app.models import Document
 
-client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY, timeout=60.0)
 
 # Handle both cloud URL (https://...) and local Docker host
 qdrant_host = getattr(settings, "QDRANT_HOST", "localhost")
 qdrant_api_key = getattr(settings, "QDRANT_API_KEY", None)
 
 if qdrant_host.startswith("http://") or qdrant_host.startswith("https://"):
-    qdrant = QdrantClient(url=qdrant_host, api_key=qdrant_api_key)
+    qdrant = QdrantClient(
+        url=qdrant_host,
+        api_key=qdrant_api_key,
+        timeout=60.0,
+        prefer_grpc=False,
+    )
 else:
-    qdrant = QdrantClient(host=qdrant_host, port=getattr(settings, "QDRANT_PORT", 6333), api_key=qdrant_api_key)
+    qdrant = QdrantClient(
+        host=qdrant_host,
+        port=getattr(settings, "QDRANT_PORT", 6333),
+        api_key=qdrant_api_key,
+        timeout=60.0,
+        prefer_grpc=False,
+    )
+
 
 class RAGService:
     @staticmethod
@@ -34,9 +47,36 @@ class RAGService:
                 collection_name=collection_name,
                 vectors_config=qmodels.VectorParams(
                     size=1536,
-                    distance=qmodels.Distance.COSINE
-                )
+                    distance=qmodels.Distance.COSINE,
+                ),
             )
+
+    @staticmethod
+    async def _embed_in_batches(texts: List[str], batch_size: int = 50) -> List[List[float]]:
+        """Embed chunks in smaller batches to avoid OpenAI timeouts / connection resets."""
+        all_embeddings: List[List[float]] = []
+        for i in range(0, len(texts), batch_size):
+            batch = texts[i : i + batch_size]
+            for attempt in range(2):
+                try:
+                    response = await client.embeddings.create(
+                        model="text-embedding-3-small",
+                        input=batch,
+                    )
+                    all_embeddings.extend([data.embedding for data in response.data])
+                    break
+                except Exception:
+                    if attempt == 1:
+                        raise
+                    await asyncio.sleep(1.5)
+        return all_embeddings
+
+    @staticmethod
+    def _upsert_in_batches(collection_name: str, points: List[qmodels.PointStruct], batch_size: int = 32):
+        """Upsert points to Qdrant in smaller batches to prevent [Errno 104] Connection reset by peer."""
+        for i in range(0, len(points), batch_size):
+            batch = points[i : i + batch_size]
+            qdrant.upsert(collection_name=collection_name, points=batch)
 
     @staticmethod
     async def process_pdf_and_index(
@@ -48,7 +88,7 @@ class RAGService:
         raw_chunks = []
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=2000,
-            chunk_overlap=200
+            chunk_overlap=200,
         )
 
         for page_idx in range(page_count):
@@ -61,7 +101,7 @@ class RAGService:
             for split in splits:
                 raw_chunks.append({
                     "text": split,
-                    "page_number": page_idx + 1
+                    "page_number": page_idx + 1,
                 })
 
         doc.close()
@@ -75,28 +115,28 @@ class RAGService:
         doc_id = uuid.uuid4()
         chunk_texts = [c["text"] for c in raw_chunks]
 
-        response = await client.embeddings.create(
-            model="text-embedding-3-small",
-            input=chunk_texts
-        )
-        embeddings = [data.embedding for data in response.data]
+        # Batched embeddings with retry
+        embeddings = await RAGService._embed_in_batches(chunk_texts, batch_size=50)
 
         points = []
         for idx, (chunk_data, embedding) in enumerate(zip(raw_chunks, embeddings)):
             point_id = str(uuid.uuid4())
-            points.append(qmodels.PointStruct(
-                id=point_id,
-                vector=embedding,
-                payload={
-                    "document_id": str(doc_id),
-                    "filename": filename,
-                    "page_number": chunk_data["page_number"],
-                    "chunk_index": idx,
-                    "text": chunk_data["text"]
-                }
-            ))
+            points.append(
+                qmodels.PointStruct(
+                    id=point_id,
+                    vector=embedding,
+                    payload={
+                        "document_id": str(doc_id),
+                        "filename": filename,
+                        "page_number": chunk_data["page_number"],
+                        "chunk_index": idx,
+                        "text": chunk_data["text"],
+                    },
+                )
+            )
 
-        qdrant.upsert(collection_name=collection_name, points=points)
+        # Batched Qdrant upsert
+        RAGService._upsert_in_batches(collection_name, points, batch_size=32)
 
         new_doc = Document(
             id=doc_id,
@@ -105,7 +145,7 @@ class RAGService:
             file_size_bytes=len(file_bytes),
             page_count=page_count,
             chunk_count=len(points),
-            qdrant_collection=collection_name
+            qdrant_collection=collection_name,
         )
         db.add(new_doc)
         await db.commit()
@@ -118,9 +158,9 @@ class RAGService:
             model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": "You are DevMentor, an expert AI software engineering tutor."},
-                {"role": "user", "content": prompt}
+                {"role": "user", "content": prompt},
             ],
-            stream=True
+            stream=True,
         )
         async for chunk in response:
             token = chunk.choices[0].delta.content or ""
@@ -136,14 +176,14 @@ class RAGService:
 
         embed_res = await client.embeddings.create(
             model="text-embedding-3-small",
-            input=query_text
+            input=query_text,
         )
         query_vector = embed_res.data[0].embedding
 
         search_res = qdrant.search(
             collection_name=collection_name,
             query_vector=query_vector,
-            limit=5
+            limit=5,
         )
 
         context_blocks = []
@@ -164,9 +204,9 @@ class RAGService:
             model="gpt-4o-mini",
             messages=[
                 {"role": "system", "content": system_instruction},
-                {"role": "user", "content": query_text}
+                {"role": "user", "content": query_text},
             ],
-            stream=True
+            stream=True,
         )
 
         async for chunk in response:
