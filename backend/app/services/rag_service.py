@@ -203,7 +203,8 @@ class RAGService:
 
         system_instruction = (
             "You are an AI assistant helping a developer answer questions using their uploaded PDF notes.\n"
-            "Use the provided context below to answer accurately. Cite sources when appropriate.\n\n"
+            "Use the provided context below to answer accurately. Cite sources when appropriate.\n"
+            "Respond in plain text without any Markdown formatting, asterisks (**), or hashtags (#).\n\n"
             f"--- CONTEXT FROM USER NOTES ---\n{context_str}"
         )
 
