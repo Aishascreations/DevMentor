@@ -14,11 +14,18 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from app.config import settings
 from app.models import Document
 
-client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY, timeout=60.0)
+client = AsyncOpenAI(api_key=(settings.OPENAI_API_KEY or "").strip(), timeout=60.0)
 
-# Handle both cloud URL (https://...) and local Docker host
-qdrant_host = getattr(settings, "QDRANT_HOST", "localhost")
-qdrant_api_key = getattr(settings, "QDRANT_API_KEY", None)
+# Clean environment variables to strip accidental spaces, newlines, or quotes
+qdrant_host = (getattr(settings, "QDRANT_HOST", "localhost") or "").strip().strip('"').strip("'").rstrip("/")
+qdrant_api_key = (getattr(settings, "QDRANT_API_KEY", None) or "").strip().strip('"').strip("'") or None
+
+# Safe startup log to verify what Render actually loaded (never prints full key)
+print(
+    f"[QDRANT INIT] host={qdrant_host} | "
+    f"key_len={len(qdrant_api_key) if qdrant_api_key else 0} | "
+    f"key_prefix={qdrant_api_key[:12] if qdrant_api_key else 'None'}"
+)
 
 if qdrant_host.startswith("http://") or qdrant_host.startswith("https://"):
     qdrant = QdrantClient(
