@@ -187,11 +187,11 @@ class RAGService:
         )
         query_vector = embed_res.data[0].embedding
 
-        search_res = qdrant.search(
+        search_res = qdrant.query_points(
             collection_name=collection_name,
-            query_vector=query_vector,
+            query=query_vector,
             limit=5,
-        )
+        ).points
 
         context_blocks = []
         for hit in search_res:
