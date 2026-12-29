@@ -1,4 +1,4 @@
-﻿from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field
 from typing import List, Optional, Any
 from datetime import datetime
 from uuid import UUID
@@ -64,6 +64,7 @@ class QuizCompleteRequest(BaseModel):
     score: int
     total_questions: int
     questions: Optional[List[Any]] = []
+    difficulty: Optional[str] = None
 
 class QuizCompleteResponse(BaseModel):
     topic: str

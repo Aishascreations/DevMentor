@@ -1,4 +1,4 @@
-﻿"use client";
+"use client";
 
 import React, { useState, useEffect } from "react";
 import { getToken } from "@/lib/api";
@@ -23,7 +23,9 @@ interface QuizHistoryItem {
 
 export default function QuizPage() {
   const [topic, setTopic] = useState("");
-  const [difficulty, setDifficulty] = useState("Medium");
+  const [difficulty, setDifficulty] = useState("Auto");
+  // The topic, level and mastery of the quiz currently on screen
+  const [quiz, setQuiz] = useState({ topic: "", level: "", mastery: null as number | null });
   const [numQuestions, setNumQuestions] = useState(5);
   const [questions, setQuestions] = useState<Question[]>([]);
   const [currentIdx, setCurrentIdx] = useState(0);
@@ -107,6 +109,22 @@ export default function QuizPage() {
     try {
       const token = getToken();
       const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+      const quizTopic = topic.trim();
+      let level = difficulty;
+      let mastery: number | null = null;
+
+      if (difficulty === "Auto") {
+        const levelRes = await fetch(
+          `${API_BASE}/api/quiz/level?topic=${encodeURIComponent(quizTopic)}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!levelRes.ok) throw new Error("Failed to read your mastery level");
+        const info = await levelRes.json();
+        level = info.difficulty;
+        mastery = info.mastery;
+      }
+      setQuiz({ topic: quizTopic, level, mastery });
+
       const res = await fetch(`${API_BASE}/api/quiz/generate`, {
         method: "POST",
         headers: {
@@ -114,8 +132,8 @@ export default function QuizPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          topic,
-          difficulty,
+          topic: quizTopic,
+          difficulty: level,
           num_questions: numQuestions,
         }),
       });
@@ -153,7 +171,8 @@ export default function QuizPage() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          topic,
+          topic: quiz.topic,
+          difficulty: quiz.level,
           score,
           total_questions: questions.length,
           questions: questions,
@@ -194,6 +213,7 @@ export default function QuizPage() {
                   onChange={(e) => setDifficulty(e.target.value)}
                   className="w-full bg-slate-800 border border-slate-700 rounded-xl px-4 py-2.5 text-sm text-white"
                 >
+                  <option value="Auto">Auto (based on mastery)</option>
                   <option value="Easy">Easy</option>
                   <option value="Medium">Medium</option>
                   <option value="Hard">Hard</option>
@@ -229,7 +249,10 @@ export default function QuizPage() {
             <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-6">
               <div className="flex justify-between items-center text-xs text-slate-400 border-b border-slate-800 pb-4">
                 <span>Question {currentIdx + 1} of {questions.length}</span>
-                <span className="bg-slate-800 text-indigo-400 px-3 py-1 rounded-full font-medium">{difficulty}</span>
+                <span className="bg-slate-800 text-indigo-400 px-3 py-1 rounded-full font-medium">
+                  {quiz.level}
+                  {quiz.mastery !== null && ` (mastery ${quiz.mastery}%)`}
+                </span>
               </div>
 
               <h2 className="text-lg font-semibold text-slate-100">{questions[currentIdx]?.question}</h2>

@@ -1,4 +1,4 @@
-﻿import json
+import json
 from typing import List, Tuple, Any
 from uuid import UUID
 from datetime import datetime
@@ -80,7 +80,8 @@ class QuizService:
 
     @staticmethod
     async def record_quiz_and_update_mastery(
-        db: AsyncSession, user_id: UUID, topic: str, score: int, total_questions: int, questions: List[Any] = None
+        db: AsyncSession, user_id: UUID, topic: str, score: int, total_questions: int, questions: List[Any] = None,
+        difficulty: str = None
     ) -> QuizCompleteResponse:
         percentage = (
             (score / total_questions) * 100.0 if total_questions > 0 else 0.0
@@ -98,7 +99,8 @@ class QuizService:
         new_mastery_score = (alpha * percentage) + ((1.0 - alpha) * old_score)
         new_mastery_score = round(min(max(new_mastery_score, 0.0), 100.0), 2)
 
-        difficulty = QuizService.determine_difficulty(old_score)
+        # Keep the level the quiz was generated at; fall back to the mastery level
+        difficulty = difficulty or QuizService.determine_difficulty(old_score)
 
         quiz_res = QuizResult(
             user_id=user_id,

@@ -1,10 +1,10 @@
-﻿from typing import List
+from typing import List
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 
 from app.database import get_db
-from app.models import User, QuizResult
+from app.models import User, QuizResult, TopicMastery
 from app.schemas import (
     QuizGenerateRequest,
     QuizStartRequest,
@@ -16,6 +16,23 @@ from app.security import get_current_user
 from app.services.quiz_service import QuizService
 
 router = APIRouter(prefix="/api/quiz", tags=["Quiz & Topic Mastery"])
+
+@router.get("/level")
+async def get_quiz_level(
+    topic: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Difficulty chosen from the student's mastery of this topic (0 if new)."""
+    res = await db.execute(
+        select(TopicMastery).where(
+            TopicMastery.user_id == current_user.id,
+            TopicMastery.topic == topic,
+        )
+    )
+    tm = res.scalar_one_or_none()
+    score = tm.mastery_score if tm else 0.0
+    return {"mastery": score, "difficulty": QuizService.determine_difficulty(score)}
 
 @router.post("/generate", response_model=List[QuizQuestion])
 async def generate_quiz_custom(
@@ -50,6 +67,7 @@ async def complete_quiz(
             score=req.score,
             total_questions=req.total_questions,
             questions=req.questions,
+            difficulty=req.difficulty,
         )
         return result
     except Exception as e:
